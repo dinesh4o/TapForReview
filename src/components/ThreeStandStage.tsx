@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import QRCode from "qrcode";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { QrCode, Wifi } from "lucide-react";
 import type { Product } from "../data/products";
-import { buildLStandMesh } from "../three/standGeometry";
+import { isWebGLAvailable } from "../utils/webgl";
+import { buildLStandMesh, type StandFormFactor } from "../three/standGeometry";
 import {
   getCustomStandFaceTexture,
   getStandFaceTexture,
@@ -24,6 +27,8 @@ export function ThreeStandStage({
 }: ThreeStandStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(() => !isWebGLAvailable());
+  const [fallbackQrUrl, setFallbackQrUrl] = useState("");
 
   const sceneRefs = useRef<{
     setProduct: (p: Product) => void;
@@ -33,20 +38,49 @@ export function ThreeStandStage({
   } | null>(null);
 
   const prevIdRef = useRef(product.id);
+  const prevFormRef = useRef<StandFormFactor>(product.formFactor);
   const centeredRef = useRef(centered);
   centeredRef.current = centered;
 
   useEffect(() => {
+    if (!webglUnavailable) return;
+    let active = true;
+    const url = customDesign
+      ? customDesign.destinationUrl.trim() || "https://tapforreview.in"
+      : product.qrUrl;
+    QRCode.toDataURL(url, {
+      margin: 1,
+      width: 240,
+      color: { dark: "#141413", light: "#FFFFFF" },
+    })
+      .then((res) => {
+        if (active) setFallbackQrUrl(res);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [webglUnavailable, customDesign, product.qrUrl]);
+
+  useEffect(() => {
+    if (webglUnavailable) return;
     const el = containerRef.current;
     if (!el) return;
     let disposed = false;
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: "high-performance",
-    });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = false;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
@@ -65,8 +99,12 @@ export function ThreeStandStage({
     const updateCamera = (w: number, h: number) => {
       const aspect = Math.max(0.5, w / Math.max(1, h));
       camera.aspect = aspect;
-      if (centeredRef.current || w < 820) {
-        camera.position.set(0.45, 1.38, 6.0);
+      if (centeredRef.current) {
+        const distZ = aspect < 1.05 ? 7.45 : 6.75;
+        camera.position.set(0.0, 1.32, distZ);
+        camera.lookAt(0, 0.84, 0.05);
+      } else if (w < 820) {
+        camera.position.set(0.45, 1.38, 6.2);
         camera.lookAt(0, 0.88, 0.05);
       } else {
         camera.position.set(0.38, 1.46, 6.45);
@@ -90,22 +128,33 @@ export function ThreeStandStage({
     pivotGroup.rotation.y = -0.32;
     scene.add(pivotGroup);
 
-    const { group: standGroup, faceMaterial } = buildLStandMesh(null);
-    pivotGroup.add(standGroup);
+    let stand = buildLStandMesh(null, customDesign ? "stand" : product.formFactor);
+    pivotGroup.add(stand.group);
+    prevFormRef.current = customDesign ? "stand" : product.formFactor;
+
+    const rebuildFormFactorIfNeeded = (nextForm: StandFormFactor) => {
+      if (prevFormRef.current === nextForm) return;
+      pivotGroup.remove(stand.group);
+      stand = buildLStandMesh(null, nextForm);
+      pivotGroup.add(stand.group);
+      prevFormRef.current = nextForm;
+    };
 
     const applyTexture = async (p: Product) => {
+      rebuildFormFactorIfNeeded(p.formFactor);
       const tex = await getStandFaceTexture(p);
       if (disposed) return;
-      faceMaterial.map = tex;
-      faceMaterial.needsUpdate = true;
+      stand.faceMaterial.map = tex;
+      stand.faceMaterial.needsUpdate = true;
       renderer.render(scene, camera);
     };
 
     const applyCustomTexture = async (d: CustomCardDesign) => {
+      rebuildFormFactorIfNeeded("stand");
       const tex = await getCustomStandFaceTexture(d);
       if (disposed) return;
-      faceMaterial.map = tex;
-      faceMaterial.needsUpdate = true;
+      stand.faceMaterial.map = tex;
+      stand.faceMaterial.needsUpdate = true;
       renderer.render(scene, camera);
     };
 
@@ -152,6 +201,7 @@ export function ThreeStandStage({
 
     const onContextLost = (ev: Event) => {
       ev.preventDefault();
+      if (!disposed) setWebglUnavailable(true);
     };
     const onContextRestored = () => {
       if (disposed) return;
@@ -229,8 +279,8 @@ export function ThreeStandStage({
 
       pivotGroup.rotation.y = curRotY;
       pivotGroup.rotation.x = curRotX;
-      standGroup.rotation.y = standSpinOffset;
-      standGroup.position.y = standLift + Math.sin(t * 1.3) * 0.005;
+      stand.group.rotation.y = standSpinOffset;
+      stand.group.position.y = standLift + Math.sin(t * 1.3) * 0.005;
 
       renderer.render(scene, camera);
     };
@@ -250,11 +300,11 @@ export function ThreeStandStage({
       pmrem.dispose();
       envTex.dispose();
       renderer.dispose();
-      renderer.forceContextLoss();
       renderer.domElement.remove();
       sceneRefs.current = null;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webglUnavailable]);
 
   useEffect(() => {
     sceneRefs.current?.refreshLayout();
@@ -273,6 +323,61 @@ export function ThreeStandStage({
       prevIdRef.current = product.id;
     }
   }, [product, customDesign]);
+
+  if (webglUnavailable) {
+    const headline1 = customDesign
+      ? customDesign.headlineLine1 || "Tap or Scan"
+      : product.headline[0];
+    const headline2 = customDesign
+      ? customDesign.headlineLine2 || "to Connect"
+      : product.headline[1];
+    const brandTop = customDesign
+      ? customDesign.brandName.trim() || "YOUR BRAND"
+      : product.shortName;
+    const isNfc = customDesign ? customDesign.hasNfc : product.hasNfc;
+    const initials = brandTop
+      .split(/\s+/)
+      .map((w) => w[0] || "")
+      .join("")
+      .slice(0, 2)
+      .toUpperCase();
+
+    return (
+      <div className="stage-3d-fallback" aria-label={`${product.name} preview`}>
+        <div className="fallback-stand-card">
+          {customDesign?.logoDataUrl ? (
+            <img
+              src={customDesign.logoDataUrl}
+              alt="Custom brand logo"
+              className="fallback-stand-logo"
+            />
+          ) : (
+            <div className="fallback-monogram">{initials || "T"}</div>
+          )}
+          <div className="fallback-brand-name">{brandTop}</div>
+          <div className="fallback-headline">
+            <span>{headline1}</span>
+            <span>{headline2}</span>
+          </div>
+          {fallbackQrUrl && (
+            <img src={fallbackQrUrl} alt={`${product.name} QR preview`} className="fallback-qr" />
+          )}
+          <div className="fallback-foot">
+            {isNfc ? (
+              <>
+                <Wifi size={14} /> <span>Tap NFC or Scan QR</span>
+              </>
+            ) : (
+              <>
+                <QrCode size={14} /> <span>Scan QR Code (Non-NFC)</span>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="fallback-stand-base" />
+      </div>
+    );
+  }
 
   return (
     <>
