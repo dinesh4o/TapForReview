@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Compass, Grid2X2, Home, HelpCircle, ShoppingBag } from "lucide-react";
+import { Grid2X2, Home, PackageCheck, ShoppingBag, Compass } from "lucide-react";
 import type { AppView } from "./Header";
 
 interface MobileBottomNavProps {
@@ -12,8 +12,8 @@ const TABS: { view: AppView; label: string; Icon: typeof Home }[] = [
   { view: "home", label: "Home", Icon: Home },
   { view: "products", label: "Products", Icon: Grid2X2 },
   { view: "cart", label: "Cart", Icon: ShoppingBag },
+  { view: "bundles", label: "Bundles", Icon: PackageCheck },
   { view: "use-cases", label: "Use Cases", Icon: Compass },
-  { view: "how-it-works", label: "Guide", Icon: HelpCircle },
 ];
 
 export function MobileBottomNav({ activeView, cartCount, onNavigate }: MobileBottomNavProps) {

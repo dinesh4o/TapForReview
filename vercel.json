@@ -1,0 +1,60 @@
+{
+  "redirects": [
+    {
+      "source": "/products/google-review-stand.html",
+      "destination": "/products/google-review-display",
+      "permanent": true
+    },
+    {
+      "source": "/products/google-review-stand",
+      "destination": "/products/google-review-display",
+      "permanent": true
+    },
+    {
+      "source": "/products/nfc-review-card.html",
+      "destination": "/products/smart-tap-review-card",
+      "permanent": true
+    },
+    {
+      "source": "/products/nfc-review-card",
+      "destination": "/products/smart-tap-review-card",
+      "permanent": true
+    },
+    {
+      "source": "/products/smart-tap-google-review-stand.html",
+      "destination": "/products/google-review-square",
+      "permanent": true
+    },
+    {
+      "source": "/products/smart-tap-whatsapp-stand.html",
+      "destination": "/products/whatsapp-stand",
+      "permanent": true
+    },
+    {
+      "source": "/products/smart-tap-instagram-stand.html",
+      "destination": "/products/instagram-stand",
+      "permanent": true
+    },
+    {
+      "source": "/products/smart-tap-facebook-stand.html",
+      "destination": "/products/facebook-stand",
+      "permanent": true
+    },
+    {
+      "source": "/products/smart-tap-custom-brand-stand.html",
+      "destination": "/products/custom-brand-stand",
+      "permanent": true
+    },
+    {
+      "source": "/products/social-media-nfc-stands.html",
+      "destination": "/bundles",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

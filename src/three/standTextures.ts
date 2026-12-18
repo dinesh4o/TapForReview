@@ -142,7 +142,8 @@ function drawQRBadgeIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, 
 
 function drawNFCWaves(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number, color = "#141414") {
   ctx.save();
-  ctx.translate(cx, cy);
+  // Visual arc bounding spans roughly [0..+38*scale] relative to origin; center it symmetrically at cx
+  ctx.translate(cx - 19 * scale, cy);
   ctx.strokeStyle = color;
   ctx.lineCap = "round";
 
@@ -156,12 +157,29 @@ function drawNFCWaves(ctx: CanvasRenderingContext2D, cx: number, cy: number, sca
   ctx.restore();
 }
 
+function drawFacebookLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = "#1877F2";
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `700 ${Math.round(r * 1.45)}px Inter, Helvetica, Arial, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("f", r * 0.04, r * 0.14);
+  ctx.restore();
+}
+
 export async function getStandFaceTexture(product: Product): Promise<THREE.CanvasTexture> {
   const cached = faceTextureCache.get(product.id);
   if (cached) return cached;
 
-  const W = 1024;
-  const H = 1720;
+  const isSquare = product.formFactor === "square";
+  const W = isSquare ? 1200 : 1024;
+  const H = isSquare ? 1200 : 1720;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -174,6 +192,46 @@ export async function getStandFaceTexture(product: Product): Promise<THREE.Canva
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
+  if (isSquare) {
+    // True 1:1 layout for 100x100 mm Google Review Square plaque
+    drawGoogleG(ctx, W / 2, 175, 76);
+
+    ctx.fillStyle = "#171716";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "500 56px Inter, Helvetica, Arial, sans-serif";
+    ctx.fillText(product.headline[0], W / 2, 320);
+    ctx.fillText(product.headline[1], W / 2, 386);
+
+    const qrCanvas = document.createElement("canvas");
+    await QRCode.toCanvas(qrCanvas, product.qrUrl, {
+      width: 380,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: "#141414", light: "#00000000" },
+    });
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(qrCanvas, (W - 380) / 2, 468, 380, 380);
+    ctx.restore();
+
+    drawNFCWaves(ctx, W / 2, 958, 1.0, "#141414");
+    ctx.fillStyle = "#171716";
+    ctx.font = "600 40px Inter, Helvetica, Arial, sans-serif";
+    ctx.fillText("Tap or Scan", W / 2, 1082);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = 16;
+    tex.needsUpdate = true;
+
+    faceTextureCache.set(product.id, tex);
+    return tex;
+  }
+
   const logoY = 275;
   if (product.theme === "google") {
     drawGoogleG(ctx, W / 2, logoY, 108);
@@ -181,6 +239,8 @@ export async function getStandFaceTexture(product: Product): Promise<THREE.Canva
     drawInstagramLogo(ctx, W / 2, logoY, 196);
   } else if (product.theme === "whatsapp") {
     drawWhatsAppLogo(ctx, W / 2, logoY, 102);
+  } else if (product.theme === "facebook") {
+    drawFacebookLogo(ctx, W / 2, logoY, 102);
   } else if (product.theme === "qr-only") {
     drawQRBadgeIcon(ctx, W / 2, logoY, 140, "#141414");
   } else {
@@ -208,17 +268,20 @@ export async function getStandFaceTexture(product: Product): Promise<THREE.Canva
     errorCorrectionLevel: "M",
     color: { dark: "#141414", light: "#00000000" },
   });
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qrCanvas, (W - 440) / 2, 700, 440, 440);
+  ctx.restore();
 
   if (product.hasNfc) {
-    drawNFCWaves(ctx, W / 2 + 12, 1295, 1.32, "#141414");
-    ctx.fillStyle = "#2A2927";
-    ctx.font = "500 46px Inter, Helvetica, Arial, sans-serif";
+    drawNFCWaves(ctx, W / 2, 1295, 1.32, "#141414");
+    ctx.fillStyle = "#171716";
+    ctx.font = "600 46px Inter, Helvetica, Arial, sans-serif";
     ctx.fillText("Tap or Scan", W / 2, 1465);
   } else {
     drawQRBadgeIcon(ctx, W / 2, 1295, 84, "#141414");
-    ctx.fillStyle = "#2A2927";
-    ctx.font = "500 46px Inter, Helvetica, Arial, sans-serif";
+    ctx.fillStyle = "#171716";
+    ctx.font = "600 46px Inter, Helvetica, Arial, sans-serif";
     ctx.fillText("Scan QR Code", W / 2, 1465);
   }
 

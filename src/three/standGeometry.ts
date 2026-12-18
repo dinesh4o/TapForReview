@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+export type StandFormFactor = "stand" | "square" | "card";
+
 export interface StandMeshes {
   group: THREE.Group;
   cardPivot: THREE.Group;
@@ -32,8 +34,8 @@ function createSoftContactTexture(): THREE.CanvasTexture {
   c.height = S;
   const ctx = c.getContext("2d")!;
   const grad = ctx.createRadialGradient(S / 2, S / 2, 12, S / 2, S / 2, S / 2);
-  grad.addColorStop(0, "rgba(20, 20, 19, 0.16)");
-  grad.addColorStop(0.45, "rgba(20, 20, 19, 0.07)");
+  grad.addColorStop(0, "rgba(20, 20, 19, 0.22)");
+  grad.addColorStop(0.45, "rgba(20, 20, 19, 0.09)");
   grad.addColorStop(1, "rgba(20, 20, 19, 0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, S, S);
@@ -45,48 +47,58 @@ function createSoftContactTexture(): THREE.CanvasTexture {
 let contactTexCache: THREE.CanvasTexture | null = null;
 
 /**
- * Builds an exact glossy-white ceramic/acrylic NFC Smart Card with a removable L-stand base.
- * No shadow physics or stone block; uses a clean radial soft contact shadow only.
+ * Builds crisp 3D hardware tailored to exact product form factor:
+ * - "stand": freestanding L-stand display (Google Display, WhatsApp, IG, FB, QR Stand, Custom)
+ * - "square": 100x100 mm flush-mount square plaque (Google Review Square Smart Tap)
+ * - "card": sleek slim CR80 PVC review card (Smart Tap Review Card)
  */
-export function buildLStandMesh(faceTexture?: THREE.Texture | null): StandMeshes {
+export function buildLStandMesh(
+  faceTexture?: THREE.Texture | null,
+  formFactor: StandFormFactor = "stand"
+): StandMeshes {
   const group = new THREE.Group();
 
-  const standW = 1.14;
-  const standH = 1.94;
-  const thickness = 0.038;
+  const isSquare = formFactor === "square";
+  const isCard = formFactor === "card";
 
-  // Glossy/satin pure white body matching the reference stand
+  // Exact true 1:1 physical square aspect ratio for Google Review Square (100x100mm)
+  const standW = isSquare ? 1.54 : isCard ? 0.96 : 1.14;
+  const standH = isSquare ? 1.54 : isCard ? 1.52 : 1.94;
+  const thickness = isCard ? 0.018 : isSquare ? 0.044 : 0.038;
+  const cornerR = isSquare ? 0.068 : isCard ? 0.08 : 0.11;
+
   const bodyMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color("#F7F7F5"),
-    roughness: 0.2,
-    metalness: 0.06,
-    clearcoat: 0.72,
+    roughness: isCard ? 0.34 : 0.2,
+    metalness: 0.05,
+    clearcoat: isCard ? 0.45 : 0.72,
     clearcoatRoughness: 0.14,
     envMapIntensity: 0.9,
   });
 
-  // Front printed face material (balanced low glare so QR/text stay ultra-crisp)
   const faceMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color("#FFFFFF"),
     map: faceTexture ?? null,
     roughness: 0.48,
     metalness: 0.01,
-    clearcoat: 0.24,
-    clearcoatRoughness: 0.22,
-    envMapIntensity: 0.4,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.24,
+    envMapIntensity: 0.35,
   });
 
-  // Upright rounded card body
   const cardPivot = new THREE.Group();
-  cardPivot.position.set(0, 0.032, 0.22);
-  cardPivot.rotation.x = -0.195;
+  const baseElevation = isSquare ? 0.11 : isCard ? 0.14 : 0.032;
+  const leanAngle = isSquare ? -0.02 : isCard ? -0.1 : -0.195;
+  cardPivot.position.set(0, baseElevation, formFactor === "stand" ? 0.22 : 0.04);
+  cardPivot.rotation.x = leanAngle;
 
-  const plateShape = createRoundedRectShape(standW, standH, 0.11, 0.095);
+  const bevelSize = isCard ? 0.008 : 0.013;
+  const plateShape = createRoundedRectShape(standW, standH, cornerR, cornerR);
   const plateGeo = new THREE.ExtrudeGeometry(plateShape, {
     depth: thickness,
     bevelEnabled: true,
-    bevelThickness: 0.013,
-    bevelSize: 0.013,
+    bevelThickness: bevelSize,
+    bevelSize,
     bevelSegments: 5,
     curveSegments: 22,
   });
@@ -96,10 +108,9 @@ export function buildLStandMesh(faceTexture?: THREE.Texture | null): StandMeshes
   plateMesh.position.y = standH / 2;
   cardPivot.add(plateMesh);
 
-  // Front artwork face overlay
   const faceW = standW - 0.022;
   const faceH = standH - 0.022;
-  const faceShape = createRoundedRectShape(faceW, faceH, 0.098, 0.085);
+  const faceShape = createRoundedRectShape(faceW, faceH, cornerR * 0.88, cornerR * 0.88);
   const faceGeo = new THREE.ShapeGeometry(faceShape, 22);
 
   const posAttr = faceGeo.attributes.position;
@@ -113,57 +124,54 @@ export function buildLStandMesh(faceTexture?: THREE.Texture | null): StandMeshes
   faceGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
 
   const faceMesh = new THREE.Mesh(faceGeo, faceMat);
-  faceMesh.position.set(0, standH / 2, thickness / 2 + 0.0135);
+  faceMesh.position.set(0, standH / 2, thickness / 2 + bevelSize + 0.001);
   cardPivot.add(faceMesh);
 
   group.add(cardPivot);
 
-  // Removable L-Stand Base Cradle (sleek curved white tray with subtle raised rim)
   const baseGroup = new THREE.Group();
-  const footDepth = 0.72;
-  const footThickness = 0.044;
+  if (formFactor === "stand") {
+    const footDepth = 0.72;
+    const footThickness = 0.044;
 
-  const footShape = createRoundedRectShape(standW + 0.02, footDepth, 0.09, 0.09);
-  const footGeo = new THREE.ExtrudeGeometry(footShape, {
-    depth: footThickness,
-    bevelEnabled: true,
-    bevelThickness: 0.014,
-    bevelSize: 0.014,
-    bevelSegments: 5,
-    curveSegments: 18,
-  });
-  footGeo.center();
+    const footShape = createRoundedRectShape(standW + 0.02, footDepth, 0.09, 0.09);
+    const footGeo = new THREE.ExtrudeGeometry(footShape, {
+      depth: footThickness,
+      bevelEnabled: true,
+      bevelThickness: 0.014,
+      bevelSize: 0.014,
+      bevelSegments: 5,
+      curveSegments: 18,
+    });
+    footGeo.center();
 
-  const footMesh = new THREE.Mesh(footGeo, bodyMat);
-  footMesh.rotation.x = Math.PI / 2;
-  footMesh.position.set(0, footThickness / 2 + 0.014, 0.22 - footDepth / 2 + 0.055);
-  baseGroup.add(footMesh);
+    const footMesh = new THREE.Mesh(footGeo, bodyMat);
+    footMesh.rotation.x = Math.PI / 2;
+    footMesh.position.set(0, footThickness / 2 + 0.014, 0.22 - footDepth / 2 + 0.055);
+    baseGroup.add(footMesh);
 
-  // Subtle recessed inner deck on the removable base matching the reference photo lip
-  const deckShape = createRoundedRectShape(standW - 0.06, footDepth - 0.1, 0.06, 0.06);
-  const deckGeo = new THREE.ShapeGeometry(deckShape, 14);
-  const deckMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color("#F1F0ED"),
-    roughness: 0.45,
-    metalness: 0.02,
-  });
-  const deckMesh = new THREE.Mesh(deckGeo, deckMat);
-  deckMesh.rotation.x = -Math.PI / 2;
-  deckMesh.position.set(0, footThickness + 0.029, footMesh.position.z - 0.01);
-  baseGroup.add(deckMesh);
+    const deckShape = createRoundedRectShape(standW - 0.06, footDepth - 0.1, 0.06, 0.06);
+    const deckGeo = new THREE.ShapeGeometry(deckShape, 14);
+    const deckMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color("#F1F0ED"),
+      roughness: 0.45,
+      metalness: 0.02,
+    });
+    const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+    deckMesh.rotation.x = -Math.PI / 2;
+    deckMesh.position.set(0, footThickness + 0.029, footMesh.position.z - 0.01);
+    baseGroup.add(deckMesh);
 
-  // Smooth heel bridge joining card bottom to removable base
-  const heelGeo = new THREE.CylinderGeometry(0.028, 0.028, standW - 0.06, 16);
-  heelGeo.rotateZ(Math.PI / 2);
-  const heelMesh = new THREE.Mesh(heelGeo, bodyMat);
-  heelMesh.position.set(0, 0.036, 0.205);
-  baseGroup.add(heelMesh);
-
+    const heelGeo = new THREE.CylinderGeometry(0.028, 0.028, standW - 0.06, 16);
+    heelGeo.rotateZ(Math.PI / 2);
+    const heelMesh = new THREE.Mesh(heelGeo, bodyMat);
+    heelMesh.position.set(0, 0.036, 0.205);
+    baseGroup.add(heelMesh);
+  }
   group.add(baseGroup);
 
-  // Soft radial contact shadow (no shadow physics)
   if (!contactTexCache) contactTexCache = createSoftContactTexture();
-  const shadowGeo = new THREE.PlaneGeometry(2.2, 1.55);
+  const shadowGeo = new THREE.PlaneGeometry(isSquare ? 1.75 : 2.2, isSquare ? 1.15 : 1.55);
   const shadowMat = new THREE.MeshBasicMaterial({
     map: contactTexCache,
     transparent: true,

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Minus, Plus, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Minus, Plus, QrCode, Upload, Wifi, X } from "lucide-react";
 import { PRODUCTS, formatINR, type Product } from "../data/products";
+import { trackAddToCart } from "../utils/analytics";
 import type { CustomCardDesign } from "../three/standTextures";
 import { ThreeStandStage } from "./ThreeStandStage";
 import type { AppView } from "./Header";
@@ -24,14 +25,20 @@ export function CustomCardStudio({
   onNavigate,
   onAddCustomToCart,
 }: CustomCardStudioProps) {
+  const [selectedHasNfc, setSelectedHasNfc] = useState(hasNfc);
+
+  useEffect(() => {
+    setSelectedHasNfc(hasNfc);
+  }, [hasNfc]);
+
   const activeCustomProduct =
-    PRODUCTS.find((p) => p.id === (hasNfc ? "custom-nfc-card" : "custom-qr-card")) ??
-    PRODUCTS[4];
+    PRODUCTS.find((p) => p.id === (selectedHasNfc ? "custom-brand-stand" : "custom-qr-stand")) ??
+    PRODUCTS[7];
 
   const [design, setDesign] = useState<CustomCardDesign>({
-    hasNfc,
+    hasNfc: selectedHasNfc,
     brandName: "Your Brand",
-    headlineLine1: hasNfc ? "Tap or Scan" : "Scan QR",
+    headlineLine1: selectedHasNfc ? "Tap or Scan" : "Scan QR",
     headlineLine2: "to Connect",
     destinationUrl: "https://tapforreview.in",
     logoDataUrl: null,
@@ -40,10 +47,10 @@ export function CustomCardStudio({
   useEffect(() => {
     setDesign((prev) => ({
       ...prev,
-      hasNfc,
-      headlineLine1: hasNfc ? "Tap or Scan" : "Scan QR",
+      hasNfc: selectedHasNfc,
+      headlineLine1: selectedHasNfc ? "Tap or Scan" : "Scan QR",
     }));
-  }, [hasNfc]);
+  }, [selectedHasNfc]);
 
   const [qty, setQty] = useState(1);
   const [added, setAdded] = useState(false);
@@ -78,7 +85,7 @@ export function CustomCardStudio({
       return;
     }
     const summary = [
-      hasNfc ? "NFC + QR" : "Non-NFC QR Only",
+      selectedHasNfc ? "NFC + QR" : "Non-NFC QR Only",
       design.brandName.trim() || "Custom",
       `"${design.headlineLine1} ${design.headlineLine2}"`,
       cleanUrl,
@@ -86,6 +93,16 @@ export function CustomCardStudio({
     ].join(" · ");
 
     onAddCustomToCart(activeCustomProduct, qty, summary);
+    trackAddToCart(
+      {
+        item_id: activeCustomProduct.id,
+        item_name: activeCustomProduct.name,
+        price: activeCustomProduct.price,
+        quantity: qty,
+        item_category: activeCustomProduct.category,
+      },
+      "custom_studio"
+    );
     setAdded(true);
     setTimeout(() => setAdded(false), 1400);
   };
@@ -97,9 +114,8 @@ export function CustomCardStudio({
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
       className="customizer-grid"
-      aria-label="Custom Card editor"
+      aria-label="Custom Stand editor"
     >
-      {/* Left Live 3D Studio Stage */}
       <div className="customizer-stage">
         <ThreeStandStage
           product={activeCustomProduct}
@@ -107,10 +123,11 @@ export function CustomCardStudio({
           customDesign={design}
           centered
         />
-        <span className="customizer-live-tag">Live 3D Preview</span>
+        <span className="customizer-live-tag">
+          Live {selectedHasNfc ? "NFC + QR" : "QR Only"} 3D Preview
+        </span>
       </div>
 
-      {/* Right Minimalist Controls */}
       <div className="customizer-panel">
         <button type="button" className="back-link" onClick={() => onNavigate("home")}>
           <ArrowLeft size={15} />
@@ -121,28 +138,42 @@ export function CustomCardStudio({
           <div>
             <h1>{activeCustomProduct.name}</h1>
             <p>
-              {hasNfc
-                ? "NFC + QR dual-action custom stand. Inspect in 3D before adding to cart."
-                : "Non-NFC QR Scan stand. Inspect in 3D before adding to cart."}
+              {activeCustomProduct.dimensions}, {activeCustomProduct.material}
             </p>
           </div>
           <span className="customizer-price">{formatINR(activeCustomProduct.price)}</span>
         </div>
 
         <div className="customizer-form">
-          {/* Logo Upload */}
+          <div className="c-field">
+            <label>Stand Technology</label>
+            <div className="c-presets">
+              <button
+                type="button"
+                className={`qty-pill${selectedHasNfc ? " is-selected" : ""}`}
+                onClick={() => setSelectedHasNfc(true)}
+              >
+                <Wifi size={12} style={{ marginRight: 5, verticalAlign: -1 }} />
+                NFC + QR (₹1,499)
+              </button>
+              <button
+                type="button"
+                className={`qty-pill${!selectedHasNfc ? " is-selected" : ""}`}
+                onClick={() => setSelectedHasNfc(false)}
+              >
+                <QrCode size={12} style={{ marginRight: 5, verticalAlign: -1 }} />
+                QR Scan Only · No NFC (₹499)
+              </button>
+            </div>
+          </div>
+
           <div className="c-field">
             <label>Brand Logo (Optional)</label>
             <div className="c-upload-row">
               <label className="c-upload-btn">
                 <Upload size={14} />
                 <span>{design.logoDataUrl ? "Replace Logo" : "Upload PNG / SVG / JPG"}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={handleLogoUpload}
-                />
+                <input type="file" accept="image/*" hidden onChange={handleLogoUpload} />
               </label>
               {design.logoDataUrl && (
                 <button
@@ -157,7 +188,6 @@ export function CustomCardStudio({
             </div>
           </div>
 
-          {/* Business Name */}
           <div className="c-field">
             <label htmlFor="c-brand">Brand Name</label>
             <input
@@ -170,7 +200,6 @@ export function CustomCardStudio({
             />
           </div>
 
-          {/* Presets + Headline */}
           <div className="c-field">
             <label>Stand Message</label>
             <div className="c-presets">
@@ -210,9 +239,8 @@ export function CustomCardStudio({
             </div>
           </div>
 
-          {/* Destination URL */}
           <div className="c-field">
-            <label htmlFor="c-url">Destination Link * (Required for NFC &amp; QR)</label>
+            <label htmlFor="c-url">Destination Link *</label>
             <input
               id="c-url"
               type="url"
@@ -226,14 +254,14 @@ export function CustomCardStudio({
             />
             {urlError && (
               <span style={{ fontSize: 12, color: "#b91c1c" }}>
-                Destination link is required to encode your card.
+                Destination link is required to encode your stand.
               </span>
             )}
           </div>
         </div>
 
         <div className="customizer-footer">
-          <div className="stepper" role="group" aria-label="Custom card quantity">
+          <div className="stepper" role="group" aria-label="Custom stand quantity">
             <button
               type="button"
               aria-label="Decrease quantity"
@@ -256,7 +284,7 @@ export function CustomCardStudio({
             <span>
               {added
                 ? "Added to Cart"
-                : `Add Custom Card — ${formatINR(activeCustomProduct.price * qty)}`}
+                : `Add Custom Stand — ${formatINR(activeCustomProduct.price * qty)}`}
             </span>
             {!added && <ArrowRight size={16} className="hero-cta-arrow" />}
           </button>

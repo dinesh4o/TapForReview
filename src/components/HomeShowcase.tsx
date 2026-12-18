@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Minus, Plus, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+} from "lucide-react";
 import { SHOWCASE_PRODUCTS, formatINR, type Product } from "../data/products";
 import { ThreeStandStage } from "./ThreeStandStage";
 import type { AppView } from "./Header";
@@ -18,8 +27,6 @@ interface HomeShowcaseProps {
   thumbnails: Record<string, string>;
 }
 
-const IDLE_HIDE_MS = 10000;
-
 export function HomeShowcase({
   activeIdx,
   cart,
@@ -29,46 +36,27 @@ export function HomeShowcase({
   onEditLink,
   onNavigate,
   onOpenCustomize,
-  thumbnails,
 }: HomeShowcaseProps) {
   const safeIdx = activeIdx % SHOWCASE_PRODUCTS.length;
   const activeProduct = SHOWCASE_PRODUCTS[safeIdx] ?? SHOWCASE_PRODUCTS[0];
   const [engaged, setEngaged] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth <= 860 : false
   );
-  const idleTimerRef = useRef<number | null>(null);
+  // Desktop starts cleanly hidden; user opens via the right-edge "Products" button.
+  const [sidebarHidden, setSidebarHidden] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth > 860 : true
+  );
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 860);
+    const onResize = () => {
+      const mobile = window.innerWidth <= 860;
+      setIsMobile(mobile);
+      if (mobile) setSidebarHidden(false);
+    };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-
-  // Auto-hide Explore Products sidebar after idle period on desktop (with no manual toggle button)
-  useEffect(() => {
-    if (isMobile) {
-      setSidebarHidden(false);
-      return;
-    }
-
-    const resetIdle = () => {
-      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-      idleTimerRef.current = window.setTimeout(() => {
-        setSidebarHidden(true);
-      }, IDLE_HIDE_MS);
-    };
-
-    resetIdle();
-    const events = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
-    events.forEach((ev) => window.addEventListener(ev, resetIdle, { passive: true }));
-
-    return () => {
-      if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
-      events.forEach((ev) => window.removeEventListener(ev, resetIdle));
-    };
-  }, [isMobile]);
 
   useEffect(() => {
     if (engaged) return;
@@ -88,10 +76,13 @@ export function HomeShowcase({
     onSelectIndex((safeIdx + 1) % SHOWCASE_PRODUCTS.length);
   };
 
+  const activeIsCustom =
+    activeProduct.id === "custom-brand-stand" || activeProduct.id === "custom-qr-stand";
+
   return (
     <section
       className={`showcase-grid${sidebarHidden && !isMobile ? " is-sidebar-hidden" : ""}`}
-      aria-label="TapReview 3D showcase"
+      aria-label="Tapforreview 3D showcase"
     >
       {/* Left Hero + 3D Studio Stage */}
       <div className="stage-pane">
@@ -104,7 +95,7 @@ export function HomeShowcase({
             transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
             className="hero-eyebrow"
           >
-            NFC &amp; QR SMART CARDS
+            {activeProduct.hasNfc ? "NFC & QR SMART STANDS" : "CAMERA QR ONLY — NO NFC"}
           </motion.p>
 
           <motion.h1
@@ -124,34 +115,55 @@ export function HomeShowcase({
             transition={{ duration: 0.75, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
             className="hero-sub"
           >
-            Premium NFC &amp; QR cards that help you collect real customer reviews on Google,
-            Instagram and more — instantly.
+            Premium NFC and QR stands that help you collect real customer reviews on Google,
+            WhatsApp and Instagram instantly.
           </motion.p>
 
-          <motion.button
-            type="button"
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.75, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="hero-cta-btn"
-            onClick={() => onNavigate("products")}
-          >
-            <span>Shop Cards</span>
-            <ArrowRight size={16} strokeWidth={1.8} className="hero-cta-arrow" />
-          </motion.button>
+          <div className="hero-cta-row">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.75, delay: 0.24, ease: [0.16, 1, 0.3, 1] }}
+              className="hero-cta-btn"
+              onClick={() => {
+                if (activeIsCustom) {
+                  onOpenCustomize(activeProduct.hasNfc);
+                } else {
+                  onAddOne(activeProduct);
+                }
+              }}
+            >
+              <span>Order Now — {formatINR(activeProduct.price)}</span>
+              <ArrowRight size={16} strokeWidth={1.8} className="hero-cta-arrow" />
+            </motion.button>
+
+            <Link to={`/products/${activeProduct.slug}`} className="hero-spec-link">
+              {activeProduct.shortName} Specs
+            </Link>
+          </div>
+
+          {isMobile && (
+            <div className="mobile-hero-trust" aria-label="Store highlights">
+              <span>Chennai 1-2d</span>
+              <span>Free Ship ₹999+</span>
+              <span>₹0 Monthly Fee</span>
+            </div>
+          )}
         </div>
 
+        {/* Bottom Tick Carousel Controls */}
         <div className="stage-controls">
           <button
             type="button"
             className="stage-arrow-btn"
             onClick={stepPrev}
-            aria-label="Previous card"
+            aria-label="Previous stand"
           >
             <ArrowLeft size={16} strokeWidth={1.6} />
           </button>
 
-          <div className="stage-ticks" role="tablist" aria-label="Select card">
+          <div className="stage-ticks" role="tablist" aria-label="Select stand">
             {SHOWCASE_PRODUCTS.map((p, idx) => {
               const active = idx === safeIdx;
               return (
@@ -160,6 +172,7 @@ export function HomeShowcase({
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-label={`${p.name} (${formatINR(p.price)})`}
                   className={`stage-tick${active ? " is-active" : ""}`}
                   onClick={() => {
                     setEngaged(true);
@@ -179,11 +192,12 @@ export function HomeShowcase({
                   {active && (
                     <motion.span
                       key={p.id}
+                      className="stage-tick-label"
                       initial={{ opacity: 0, x: -4 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ duration: 0.35 }}
                     >
-                      {p.name}
+                      {p.shortName}
                     </motion.span>
                   )}
                 </button>
@@ -195,44 +209,58 @@ export function HomeShowcase({
             type="button"
             className="stage-arrow-btn"
             onClick={stepNext}
-            aria-label="Next card"
+            aria-label="Next stand"
           >
             <ArrowRight size={16} strokeWidth={1.6} />
           </button>
         </div>
 
-        {/* Peeking sidebar toggle on the right seam/edge: collapses when open, peeks "Products" when hidden */}
+        {/* Right-edge Peek Button (Desktop) */}
         {!isMobile && (
-          <motion.button
+          <button
             type="button"
-            initial={false}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             className={`sidebar-peek-btn${sidebarHidden ? " is-collapsed" : " is-open"}`}
-            onClick={() => setSidebarHidden((prev) => !prev)}
-            aria-label={sidebarHidden ? "Show Explore Products" : "Hide Explore Products"}
+            onClick={() => setSidebarHidden((h) => !h)}
             aria-expanded={!sidebarHidden}
+            aria-label={sidebarHidden ? "Open Explore Products sidebar" : "Close Explore Products sidebar"}
           >
             {sidebarHidden ? (
               <>
-                <ChevronLeft size={14} strokeWidth={2} />
+                <ChevronLeft size={15} strokeWidth={1.8} />
                 <span>Products</span>
               </>
             ) : (
-              <ChevronRight size={14} strokeWidth={2} />
+              <ChevronRight size={15} strokeWidth={1.8} />
             )}
-          </motion.button>
+          </button>
         )}
       </div>
 
-      {/* Right Sidebar: Explore Products (toggles via edge-peeking handle or auto-hides on idle) */}
-      <aside
-        className="sidebar-pane"
-        aria-label="Explore Products"
-        aria-hidden={sidebarHidden && !isMobile ? true : undefined}
-      >
+      {/* Right Sidebar on Desktop / 2-Column Product Grid on Mobile */}
+      <aside className="sidebar-pane" aria-label="Explore products">
         <div className="sidebar-inner">
-          <h2 className="sidebar-heading">Explore Products</h2>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 10,
+            }}
+          >
+            <h2 className="sidebar-heading" style={{ margin: 0 }}>
+              Explore Products
+            </h2>
+            {!isMobile && (
+              <button
+                type="button"
+                className="sidebar-close-btn"
+                onClick={() => setSidebarHidden(true)}
+                aria-label="Close sidebar"
+              >
+                Close
+              </button>
+            )}
+          </div>
 
           <ul className="sidebar-list">
             {SHOWCASE_PRODUCTS.map((p, idx) => {
@@ -240,8 +268,8 @@ export function HomeShowcase({
               const cartEntry = cart.find((c) => c.productId === p.id);
               const qty = cartEntry?.qty ?? 0;
               const hasLink = Boolean(cartEntry?.linkNote?.trim());
-              const thumb = thumbnails[p.id];
-              const isCustom = p.id === "custom-nfc-card" || p.id === "custom-qr-card";
+              const isCustom =
+                p.id === "custom-brand-stand" || p.id === "custom-qr-stand";
 
               return (
                 <li key={p.id} className={`sidebar-item${active ? " is-active" : ""}`}>
@@ -252,15 +280,14 @@ export function HomeShowcase({
                       onClick={() => {
                         setEngaged(true);
                         onSelectIndex(idx);
+                        if (isMobile) {
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }
                       }}
                       aria-label={`Preview ${p.name} in 3D`}
                       style={{ border: 0, padding: 0, cursor: "pointer" }}
                     >
-                      {thumb ? (
-                        <img src={thumb} alt={p.name} width={54} height={54} />
-                      ) : (
-                        <span style={{ fontSize: 11, color: "#8a8782" }}>{p.indexLabel}</span>
-                      )}
+                      <img src={p.image} alt={p.name} width={64} height={64} loading="lazy" />
                     </button>
 
                     <div className="sidebar-info-col">
@@ -270,21 +297,31 @@ export function HomeShowcase({
                         onClick={() => {
                           setEngaged(true);
                           onSelectIndex(idx);
+                          if (isMobile) {
+                            window.scrollTo({ top: 0, behavior: "smooth" });
+                          }
                         }}
                       >
-                        <span className="sidebar-name">{p.name}</span>
-                        <span className="sidebar-price">{formatINR(p.price)}</span>
+                        <span className="sidebar-name">{p.shortName}</span>
+                        <span className="sidebar-price">
+                          {formatINR(p.price)} · {p.hasNfc ? "NFC+QR" : "QR Only"}
+                        </span>
                       </button>
 
-                      {qty > 0 && !isCustom && (
-                        <button
-                          type="button"
-                          className={`sidebar-link-chip${hasLink ? " is-set" : " is-missing"}`}
-                          onClick={() => onEditLink(p)}
-                        >
-                          {hasLink ? "✓ Link set · Edit" : "Add link *"}
-                        </button>
-                      )}
+                      <div className="sidebar-sub-actions">
+                        <Link to={`/products/${p.slug}`} className="sidebar-pdp-link">
+                          Specs
+                        </Link>
+                        {qty > 0 && !isCustom && (
+                          <button
+                            type="button"
+                            className={`sidebar-link-chip${hasLink ? " is-set" : " is-missing"}`}
+                            onClick={() => onEditLink(p)}
+                          >
+                            {hasLink ? "Link set" : "Add link *"}
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {isCustom ? (

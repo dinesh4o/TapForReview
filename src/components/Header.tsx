@@ -7,14 +7,20 @@ import { Search } from "./Search";
 export type AppView =
   | "home"
   | "products"
+  | "bundles"
   | "use-cases"
   | "how-it-works"
   | "customize"
-  | "cart";
+  | "cart"
+  | "contact"
+  | "shipping-policy"
+  | "replacement-policy"
+  | "privacy-policy";
 
 interface HeaderProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
+  onNavigatePath: (path: string) => void;
   onSelectProduct: (index: number) => void;
   cartCount: number;
 }
@@ -22,6 +28,7 @@ interface HeaderProps {
 const NAV_ITEMS: { label: string; view: AppView }[] = [
   { label: "Home", view: "home" },
   { label: "Products", view: "products" },
+  { label: "Bundles", view: "bundles" },
   { label: "Use Cases", view: "use-cases" },
   { label: "How it Works", view: "how-it-works" },
 ];
@@ -29,6 +36,7 @@ const NAV_ITEMS: { label: string; view: AppView }[] = [
 export function Header({
   activeView,
   onNavigate,
+  onNavigatePath,
   onSelectProduct,
   cartCount,
 }: HeaderProps) {
@@ -39,7 +47,10 @@ export function Header({
     ? PRODUCTS.filter(
         (p) =>
           p.name.toLowerCase().includes(trimmed) ||
-          p.category.toLowerCase().includes(trimmed)
+          p.subtitle.toLowerCase().includes(trimmed) ||
+          p.category.toLowerCase().includes(trimmed) ||
+          p.techLabel.toLowerCase().includes(trimmed) ||
+          p.sku.toLowerCase().includes(trimmed)
       )
     : [];
 
@@ -101,11 +112,7 @@ export function Header({
               if (matches[0]) {
                 const idx = SHOWCASE_PRODUCTS.findIndex((p) => p.id === matches[0].id);
                 if (idx >= 0) onSelectProduct(idx);
-                onNavigate(
-                  matches[0].id === "custom-nfc-card" || matches[0].id === "custom-qr-card"
-                    ? "customize"
-                    : "home"
-                );
+                onNavigatePath(`/products/${matches[0].slug}`);
                 setQuery("");
               }
             }}
@@ -121,31 +128,51 @@ export function Header({
                 className="seek-results-pop"
               >
                 {matches.length === 0 ? (
-                  <span className="seek-empty">No matching cards</span>
+                  <span className="seek-empty">No matching stands found for &ldquo;{query.trim()}&rdquo;</span>
                 ) : (
-                  matches.map((p) => {
-                    const idx = SHOWCASE_PRODUCTS.findIndex((x) => x.id === p.id);
-                    return (
+                  <>
+                    <div className="seek-results-head">
+                      <span>Matching Stands ({matches.length})</span>
                       <button
-                        key={p.id}
                         type="button"
-                        className="seek-result-row"
+                        className="seek-view-all"
                         onMouseDown={(e) => {
                           e.preventDefault();
-                          if (idx >= 0) onSelectProduct(idx);
-                          onNavigate(
-                            p.id === "custom-nfc-card" || p.id === "custom-qr-card"
-                              ? "customize"
-                              : "home"
-                          );
+                          onNavigate("products");
                           setQuery("");
                         }}
                       >
-                        <span>{p.name}</span>
-                        <span>{formatINR(p.price)}</span>
+                        Browse all
                       </button>
-                    );
-                  })
+                    </div>
+                    <div className="seek-results-list">
+                      {matches.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="seek-result-row"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            onNavigatePath(`/products/${p.slug}`);
+                            setQuery("");
+                          }}
+                        >
+                          <img src={p.image} alt="" className="seek-result-thumb" width={46} height={46} />
+                          <div className="seek-result-info">
+                            <strong>{p.name}</strong>
+                            <span>
+                              <em className={p.hasNfc ? "is-nfc" : "is-qr"}>
+                                {p.hasNfc ? "NFC + QR" : "QR Only"}
+                              </em>
+                              {" · "}
+                              {p.dimensions.split(" (")[0]}
+                            </span>
+                          </div>
+                          <span className="seek-result-price">{formatINR(p.price)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </>
                 )}
               </motion.div>
             )}
