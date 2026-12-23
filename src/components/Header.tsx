@@ -63,19 +63,9 @@ export function Header({
         aria-label="Tapforreview home"
       >
         <img
-          src="/brand/logo.png"
-          alt=""
-          className="brand-mark-img"
-          width={26}
-          height={27}
-          decoding="async"
-        />
-        <img
-          src="/brand/name.png"
-          alt="Tapforreview"
-          className="brand-name-img"
-          width={108}
-          height={19}
+          src="/brand/tapforreview-logo-transparent.png"
+          alt="Tapforreview.in"
+          className="brand-logo-full"
           decoding="async"
         />
       </button>
