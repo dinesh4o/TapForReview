@@ -85,23 +85,25 @@ input:not(.sek-field):not(.link-modal-input):not(.cart-link-input):focus-visible
   color: var(--ink-primary);
 }
 
-.brand-mark-img {
-  height: 26px;
+.brand-logo-full {
+  height: 34px;
   width: auto;
   display: block;
   object-fit: contain;
-  transition: transform 0.35s var(--ease-editorial);
+  object-position: left center;
+  transition: transform 0.25s var(--ease-editorial);
 }
 
-.brand-name-img {
-  height: 17px;
+.brand-btn:hover .brand-logo-full {
+  transform: scale(1.02);
+}
+
+.footer-logo-full {
+  height: 30px;
   width: auto;
   display: block;
   object-fit: contain;
-}
-
-.brand-btn:hover .brand-mark-img {
-  transform: scale(1.06) rotate(-4deg);
+  object-position: left center;
 }
 
 .header-nav {
@@ -2941,12 +2943,8 @@ input.is-missing {
     gap: 7px;
   }
 
-  .brand-mark-img {
-    height: 22px;
-  }
-
-  .brand-name-img {
-    height: 14px;
+  .brand-logo-full {
+    height: 28px;
   }
 
   .header-nav {

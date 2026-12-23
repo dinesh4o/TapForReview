@@ -6,9 +6,12 @@ export function SiteFooter() {
     <footer className="site-footer-band" role="contentinfo">
       <div className="site-footer-inner">
         <div className="site-footer-brand">
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-            <img src="/brand/logo.png" alt="" width={22} height={23} />
-            <img src="/brand/name.png" alt="Tapforreview" width={94} height={17} />
+          <div style={{ display: "flex", alignItems: "center", marginBottom: 10 }}>
+            <img
+              src="/brand/tapforreview-logo-transparent.png"
+              alt="Tapforreview.in"
+              className="footer-logo-full"
+            />
           </div>
           <p className="site-footer-desc">
             NFC + QR smart review &amp; social cards — shipped across India from Chennai. Zero app
